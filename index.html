@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rekod Jualan</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <aside class="sidebar no-print">
+    <div class="brand">
+      <div class="brand-logo">RJ</div>
+      <div>
+        <div class="brand-name" id="brandName">Rekod Jualan</div>
+        <div class="brand-sub">Sistem Rekod Hasil Jualan</div>
+      </div>
+    </div>
+    <nav>
+      <button class="nav-btn active" data-page="dashboard">📊 Papan Pemuka</button>
+      <button class="nav-btn" data-page="new-sale">➕ Jualan Baru</button>
+      <button class="nav-btn" data-page="sales">🧾 Senarai Jualan</button>
+      <button class="nav-btn" data-page="products">📦 Produk &amp; Stok</button>
+      <button class="nav-btn" data-page="customers">👥 Pelanggan</button>
+      <button class="nav-btn" data-page="expenses">💸 Perbelanjaan</button>
+      <button class="nav-btn" data-page="reports">📈 Laporan</button>
+      <button class="nav-btn" data-page="settings">⚙️ Tetapan</button>
+    </nav>
+  </aside>
+
+  <main>
+    <header class="topbar no-print">
+      <button id="menuToggle" class="icon-btn" aria-label="Menu">☰</button>
+      <h1 id="pageTitle">Papan Pemuka</h1>
+      <div class="today" id="todayLabel"></div>
+    </header>
+
+    <!-- DASHBOARD -->
+    <section class="page active" id="page-dashboard">
+      <div class="cards">
+        <div class="card stat"><div class="stat-label">Jualan Hari Ini</div><div class="stat-value" id="dToday">-</div><div class="stat-sub" id="dTodayCount"></div></div>
+        <div class="card stat"><div class="stat-label">Jualan Bulan Ini</div><div class="stat-value" id="dMonth">-</div><div class="stat-sub" id="dMonthCount"></div></div>
+        <div class="card stat"><div class="stat-label">Untung Kasar Bulan Ini</div><div class="stat-value" id="dProfit">-</div><div class="stat-sub">Jualan − kos barang</div></div>
+        <div class="card stat"><div class="stat-label">Untung Bersih Bulan Ini</div><div class="stat-value" id="dNet">-</div><div class="stat-sub">Selepas perbelanjaan</div></div>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <h3>Jualan 30 Hari Terakhir</h3>
+          <div id="dChart" class="chart"></div>
+        </div>
+        <div class="card">
+          <h3>Produk Terlaris (Bulan Ini)</h3>
+          <div id="dTop"></div>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <h3>Jualan Terkini</h3>
+          <div id="dRecent"></div>
+        </div>
+        <div class="card">
+          <h3>⚠️ Stok Rendah</h3>
+          <div id="dLowStock"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- NEW SALE -->
+    <section class="page" id="page-new-sale">
+      <div class="card">
+        <h3 id="saleFormTitle">Rekod Jualan Baru</h3>
+        <form id="saleForm" autocomplete="off">
+          <input type="hidden" id="saleId">
+          <div class="form-row">
+            <label>No. Invois<input type="text" id="saleInvoice" readonly></label>
+            <label>Tarikh<input type="date" id="saleDate" required></label>
+            <label>Masa<input type="time" id="saleTime" required></label>
+          </div>
+          <div class="form-row">
+            <label>Pelanggan
+              <input type="text" id="saleCustomer" list="customerList" placeholder="Pelanggan tunai (pilihan)">
+              <datalist id="customerList"></datalist>
+            </label>
+            <label>Kaedah Bayaran
+              <select id="salePayment">
+                <option>Tunai</option>
+                <option>Pindahan Bank</option>
+                <option>Kad Debit/Kredit</option>
+                <option>E-Wallet</option>
+                <option>QR Pay</option>
+                <option>Hutang</option>
+              </select>
+            </label>
+            <label>Status
+              <select id="saleStatus">
+                <option value="paid">Dibayar</option>
+                <option value="unpaid">Belum Dibayar</option>
+              </select>
+            </label>
+          </div>
+
+          <h4>Item</h4>
+          <div class="table-wrap">
+            <table class="items-table">
+              <thead><tr><th>Produk</th><th style="width:110px">Harga (seunit)</th><th style="width:90px">Kuantiti</th><th style="width:120px" class="num">Jumlah</th><th style="width:40px"></th></tr></thead>
+              <tbody id="itemsBody"></tbody>
+            </table>
+          </div>
+          <button type="button" class="btn ghost" id="addItemBtn">+ Tambah Item</button>
+
+          <div class="sale-bottom">
+            <label class="notes">Nota<textarea id="saleNotes" rows="3" placeholder="Catatan (pilihan)"></textarea></label>
+            <div class="totals">
+              <div><span>Subjumlah</span><span id="tSubtotal">0.00</span></div>
+              <div><span>Diskaun</span><input type="number" id="saleDiscount" min="0" step="0.01" value="0"></div>
+              <div><span>Cukai / Caj (%)</span><input type="number" id="saleTax" min="0" step="0.01" value="0"></div>
+              <div class="grand"><span>Jumlah Besar</span><span id="tTotal">0.00</span></div>
+            </div>
+          </div>
+          <div class="form-actions">
+            <button type="button" class="btn ghost" id="resetSaleBtn">Kosongkan</button>
+            <button type="submit" class="btn primary">💾 Simpan Jualan</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- SALES LIST -->
+    <section class="page" id="page-sales">
+      <div class="card">
+        <div class="toolbar">
+          <input type="search" id="salesSearch" placeholder="Cari invois, pelanggan, produk...">
+          <input type="date" id="salesFrom" title="Dari">
+          <input type="date" id="salesTo" title="Hingga">
+          <select id="salesPayFilter"><option value="">Semua bayaran</option></select>
+          <select id="salesStatusFilter"><option value="">Semua status</option><option value="paid">Dibayar</option><option value="unpaid">Belum Dibayar</option></select>
+          <button class="btn ghost" id="salesExportBtn">⬇️ CSV</button>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Invois</th><th>Tarikh</th><th>Pelanggan</th><th>Item</th><th>Bayaran</th><th>Status</th><th class="num">Jumlah</th><th></th></tr></thead>
+            <tbody id="salesBody"></tbody>
+            <tfoot><tr><td colspan="6"><b id="salesCount"></b></td><td class="num"><b id="salesSum"></b></td><td></td></tr></tfoot>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- PRODUCTS -->
+    <section class="page" id="page-products">
+      <div class="card">
+        <div class="toolbar">
+          <input type="search" id="productSearch" placeholder="Cari produk...">
+          <select id="productCatFilter"><option value="">Semua kategori</option></select>
+          <button class="btn ghost" id="productExportBtn">⬇️ CSV</button>
+          <button class="btn primary" id="addProductBtn">+ Produk Baru</button>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>SKU</th><th>Nama</th><th>Kategori</th><th class="num">Harga Kos</th><th class="num">Harga Jual</th><th class="num">Margin</th><th class="num">Stok</th><th></th></tr></thead>
+            <tbody id="productsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- CUSTOMERS -->
+    <section class="page" id="page-customers">
+      <div class="card">
+        <div class="toolbar">
+          <input type="search" id="customerSearch" placeholder="Cari pelanggan...">
+          <button class="btn primary" id="addCustomerBtn">+ Pelanggan Baru</button>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Nama</th><th>Telefon</th><th>Emel</th><th class="num">Bil. Beli</th><th class="num">Jumlah Belian</th><th class="num">Hutang</th><th></th></tr></thead>
+            <tbody id="customersBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- EXPENSES -->
+    <section class="page" id="page-expenses">
+      <div class="card">
+        <div class="toolbar">
+          <input type="search" id="expenseSearch" placeholder="Cari perbelanjaan...">
+          <input type="month" id="expenseMonth">
+          <button class="btn primary" id="addExpenseBtn">+ Perbelanjaan</button>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Tarikh</th><th>Kategori</th><th>Keterangan</th><th class="num">Amaun</th><th></th></tr></thead>
+            <tbody id="expensesBody"></tbody>
+            <tfoot><tr><td colspan="3"><b>Jumlah</b></td><td class="num"><b id="expensesSum"></b></td><td></td></tr></tfoot>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- REPORTS -->
+    <section class="page" id="page-reports">
+      <div class="card no-print">
+        <div class="toolbar">
+          <select id="reportRange">
+            <option value="today">Hari Ini</option>
+            <option value="yesterday">Semalam</option>
+            <option value="week">Minggu Ini</option>
+            <option value="month" selected>Bulan Ini</option>
+            <option value="lastmonth">Bulan Lepas</option>
+            <option value="year">Tahun Ini</option>
+            <option value="custom">Pilih Tarikh...</option>
+          </select>
+          <input type="date" id="reportFrom">
+          <input type="date" id="reportTo">
+          <select id="reportGroup" title="Kumpulan carta">
+            <option value="day">Ikut Hari</option>
+            <option value="week">Ikut Minggu</option>
+            <option value="month">Ikut Bulan</option>
+          </select>
+          <button class="btn ghost" id="reportCsvBtn">⬇️ CSV</button>
+          <button class="btn ghost" id="reportXlsBtn">⬇️ Excel</button>
+          <button class="btn primary" id="reportPrintBtn">🖨️ Cetak / PDF</button>
+        </div>
+      </div>
+
+      <div id="reportArea" class="report">
+        <div class="report-head">
+          <div>
+            <h2 id="rShopName">Laporan Jualan</h2>
+            <div id="rShopAddr" class="muted"></div>
+          </div>
+          <div class="report-meta">
+            <div><b>LAPORAN JUALAN</b></div>
+            <div id="rPeriod"></div>
+            <div class="muted" id="rGenerated"></div>
+          </div>
+        </div>
+
+        <div class="cards report-cards">
+          <div class="card stat"><div class="stat-label">Jumlah Jualan</div><div class="stat-value" id="rSales">-</div></div>
+          <div class="card stat"><div class="stat-label">Bil. Transaksi</div><div class="stat-value" id="rCount">-</div></div>
+          <div class="card stat"><div class="stat-label">Purata / Transaksi</div><div class="stat-value" id="rAvg">-</div></div>
+          <div class="card stat"><div class="stat-label">Unit Terjual</div><div class="stat-value" id="rUnits">-</div></div>
+          <div class="card stat"><div class="stat-label">Kos Barang</div><div class="stat-value" id="rCost">-</div></div>
+          <div class="card stat"><div class="stat-label">Untung Kasar</div><div class="stat-value" id="rGross">-</div></div>
+          <div class="card stat"><div class="stat-label">Perbelanjaan</div><div class="stat-value" id="rExp">-</div></div>
+          <div class="card stat"><div class="stat-label">Untung Bersih</div><div class="stat-value" id="rNet">-</div></div>
+        </div>
+
+        <div class="card">
+          <h3>Trend Jualan</h3>
+          <div id="rChart" class="chart"></div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <h3>Jualan Ikut Produk</h3>
+            <div class="table-wrap"><table class="data-table compact" id="rByProduct"></table></div>
+          </div>
+          <div class="card">
+            <h3>Jualan Ikut Kategori</h3>
+            <div class="table-wrap"><table class="data-table compact" id="rByCategory"></table></div>
+            <h3 style="margin-top:18px">Ikut Kaedah Bayaran</h3>
+            <div class="table-wrap"><table class="data-table compact" id="rByPayment"></table></div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <h3>Pelanggan Teratas</h3>
+            <div class="table-wrap"><table class="data-table compact" id="rByCustomer"></table></div>
+          </div>
+          <div class="card">
+            <h3>Perbelanjaan Ikut Kategori</h3>
+            <div class="table-wrap"><table class="data-table compact" id="rByExpense"></table></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Ringkasan Ikut Tempoh</h3>
+          <div class="table-wrap"><table class="data-table compact" id="rByPeriod"></table></div>
+        </div>
+
+        <div class="card">
+          <h3>Senarai Transaksi</h3>
+          <div class="table-wrap"><table class="data-table compact" id="rTransactions"></table></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="page" id="page-settings">
+      <div class="grid-2">
+        <div class="card">
+          <h3>Maklumat Perniagaan</h3>
+          <form id="settingsForm">
+            <label>Nama Perniagaan<input type="text" id="setName"></label>
+            <label>Alamat<textarea id="setAddr" rows="2"></textarea></label>
+            <label>No. Telefon<input type="text" id="setPhone"></label>
+            <div class="form-row">
+              <label>Simbol Mata Wang<input type="text" id="setCurrency" maxlength="5"></label>
+              <label>Awalan Invois<input type="text" id="setPrefix" maxlength="8"></label>
+              <label>Had Stok Rendah<input type="number" id="setLowStock" min="0"></label>
+            </div>
+            <label>Nota kaki resit<input type="text" id="setFooter"></label>
+            <div class="form-actions"><button class="btn primary" type="submit">Simpan Tetapan</button></div>
+          </form>
+        </div>
+        <div class="card">
+          <h3>Data &amp; Sandaran</h3>
+          <p class="muted">Semua data disimpan dalam pelayar (browser) peranti ini. Buat sandaran secara berkala.</p>
+          <div class="stack">
+            <button class="btn primary" id="backupBtn">⬇️ Muat Turun Sandaran (JSON)</button>
+            <label class="btn ghost file-btn">⬆️ Pulihkan dari Sandaran<input type="file" id="restoreFile" accept=".json,application/json" hidden></label>
+            <button class="btn ghost" id="sampleBtn">🧪 Masukkan Data Contoh</button>
+            <button class="btn danger" id="wipeBtn">🗑️ Padam Semua Data</button>
+          </div>
+          <div id="storageInfo" class="muted" style="margin-top:12px"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL -->
+  <div class="modal-backdrop" id="modal">
+    <div class="modal">
+      <div class="modal-head"><h3 id="modalTitle"></h3><button class="icon-btn" id="modalClose" aria-label="Tutup">✕</button></div>
+      <div class="modal-body" id="modalBody"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+  <div id="printArea" class="print-only"></div>
+
+  <script src="js/app.js"></script>
+</body>
+</html>
