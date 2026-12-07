@@ -175,7 +175,10 @@
     if (b.dataset.page === 'new-sale' && $('#saleId').value) resetSaleForm();
     showPage(b.dataset.page);
   }));
-  $('#menuToggle').addEventListener('click', () => $('.sidebar').classList.toggle('open'));
+  $('#menuToggle').addEventListener('click', e => { e.stopPropagation(); $('.sidebar').classList.toggle('open'); });
+  document.addEventListener('click', e => {
+    if ($('.sidebar').classList.contains('open') && !e.target.closest('.sidebar')) $('.sidebar').classList.remove('open');
+  });
 
   function refreshBrand() {
     $('#brandName').textContent = state.settings.name || 'Rekod Jualan';
@@ -1226,6 +1229,11 @@
     showPage('dashboard');
   }
   init();
+
+  // Daftar service worker (untuk pasang di skrin utama & guna tanpa internet)
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    navigator.serviceWorker.register('sw.js').catch(err => console.warn('SW gagal', err));
+  }
 
   // Ekspot untuk ujian
   window.RekodJualan = { get state() { return state; } };
