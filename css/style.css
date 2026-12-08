@@ -199,6 +199,8 @@ table { width: 100%; border-collapse: collapse; }
 .receipt .r { text-align: right; }
 
 .print-only { display: none; }
+.storage-warn { background: var(--danger-soft); border: 2px solid var(--danger); color: #7f1d1d; border-radius: var(--radius); padding: 14px 16px; margin: 14px 0 4px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+.storage-warn b:first-child { font-size: 15px; color: var(--danger); }
 
 /* Logo setting */
 .logo-row { display: flex; gap: 14px; align-items: center; margin-bottom: 14px; }

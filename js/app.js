@@ -37,6 +37,19 @@
     'settings': 'Tetapan'
   };
 
+  /* ---------------- Semakan storan ---------------- */
+  // Sesetengah tempat (pratonton fail, app Files, Google Drive, mod Incognito) menyekat storan.
+  // Dalam keadaan itu data akan hilang bila refresh, jadi pengguna mesti diberi amaran.
+  const storageOK = (() => {
+    try {
+      const k = '__rj_test__';
+      localStorage.setItem(k, '1');
+      const ok = localStorage.getItem(k) === '1';
+      localStorage.removeItem(k);
+      return ok;
+    } catch (e) { return false; }
+  })();
+
   /* ---------------- State ---------------- */
   let state = load();
 
@@ -68,11 +81,24 @@
   }
 
   function save() {
+    if (!storageOK) { showStorageWarning(); return; }
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch (e) {
-      toast('Gagal menyimpan data: ' + e.message, true);
+      const full = e && (e.name === 'QuotaExceededError' || e.code === 22);
+      toast(full ? 'Storan penuh! Muat turun sandaran dan buang logo besar.' : 'Gagal menyimpan data: ' + e.message, true);
     }
+  }
+
+  function showStorageWarning() {
+    if (document.getElementById('storageWarn')) return;
+    const div = document.createElement('div');
+    div.id = 'storageWarn';
+    div.className = 'storage-warn';
+    div.innerHTML = `<b>⚠️ Data TIDAK disimpan di sini, dan akan hilang bila refresh.</b>
+      <div>Apps ini dibuka dalam paparan pratonton (contohnya dari app Fail, Google Drive, WhatsApp atau GitHub) atau dalam mod Incognito/Peribadi, dan browser menyekat storan.</div>
+      <div><b>Cara betulkan:</b> buka apps melalui pautan web dalam <b>Chrome</b> atau <b>Safari</b> biasa (bukan Incognito), kemudian pasang di skrin utama. Jika ada data penting sekarang, tekan <b>Tetapan → Muat Turun Sandaran</b> sebelum tutup.</div>`;
+    document.querySelector('main').prepend(div);
   }
 
   /* ---------------- Helpers ---------------- */
@@ -1340,7 +1366,7 @@
     $('#setInvoiceNotes').value = st.invoiceNotes;
     renderLogo();
     const size = new Blob([localStorage.getItem(STORAGE_KEY) || '']).size;
-    $('#storageInfo').textContent = `${state.sales.length} jualan · ${state.products.length} produk · ${state.customers.length} pelanggan · ${state.expenses.length} perbelanjaan · ${(size / 1024).toFixed(1)} KB digunakan`;
+    $('#storageInfo').textContent = (storageOK ? '✅ Storan aktif · ' : '⚠️ Storan DISEKAT, data tidak disimpan · ') + `${state.sales.length} jualan · ${state.products.length} produk · ${state.customers.length} pelanggan · ${state.expenses.length} perbelanjaan · ${(size / 1024).toFixed(1)} KB digunakan`;
   }
   $('#settingsForm').addEventListener('submit', e => {
     e.preventDefault();
@@ -1493,6 +1519,11 @@
     refreshBrand();
     resetSaleForm();
     showPage('dashboard');
+    if (!storageOK) showStorageWarning();
+    // Minta browser jangan padam data secara automatik (cth. bila ruang storan peranti rendah)
+    if (storageOK && navigator.storage && navigator.storage.persist) {
+      navigator.storage.persisted().then(p => p || navigator.storage.persist()).catch(() => {});
+    }
   }
   init();
 
