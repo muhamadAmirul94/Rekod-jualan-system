@@ -1600,9 +1600,20 @@
   });
   $('#removeLogoBtn').addEventListener('click', () => { state.settings.logo = ''; save(); renderLogo(); toast('Logo dibuang'); });
 
+  function backupFile() {
+    const json = JSON.stringify({ app: 'rekod-jualan', version: 1, exportedAt: new Date().toISOString(), ...state }, null, 2);
+    return new File([json], `sandaran-rekod-jualan-${isoDate(new Date())}.json`, { type: 'application/json' });
+  }
   $('#backupBtn').addEventListener('click', () => {
-    download(`sandaran-rekod-jualan-${isoDate(new Date())}.json`, JSON.stringify({ app: 'rekod-jualan', version: 1, exportedAt: new Date().toISOString(), ...state }, null, 2), 'application/json');
-    toast('Sandaran dimuat turun');
+    const f = backupFile();
+    downloadFile(f);
+    toast('Sandaran dimuat turun: ' + f.name);
+  });
+  // Kongsi sandaran (AirDrop, WhatsApp, emel...) untuk pindah data ke peranti lain
+  $('#shareBackupBtn').addEventListener('click', async () => {
+    const f = backupFile();
+    const r = await shareFile(f, 'Sandaran data Rekod Jualan');
+    if (r === 'retry') toast('Ketik butang sekali lagi untuk kongsi.');
   });
 
   $('#restoreFile').addEventListener('change', e => {
