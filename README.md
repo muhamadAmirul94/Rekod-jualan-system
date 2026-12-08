@@ -17,12 +17,13 @@ Aplikasi web untuk merekod hasil jualan, mengurus produk/stok, pelanggan dan per
 |---|---|
 | **Papan Pemuka** | Jualan hari ini dan bulan ini, untung kasar dan bersih, carta 30 hari, produk terlaris, jualan terkini, amaran stok rendah |
 | **Jualan Baru** | No. invois automatik, banyak item setiap jualan, item manual, diskaun, cukai/caj (%), kaedah bayaran, status dibayar atau hutang, nota. Stok dikemas kini secara automatik |
-| **Senarai Jualan** | Carian, tapis ikut tarikh, kaedah bayaran dan status. Lihat, edit dan padam (stok dipulangkan). Cetak resit, tanda sebagai dibayar, eksport CSV |
+| **Senarai Jualan** | Carian, tapis ikut tarikh, kaedah bayaran dan status. Lihat, edit dan padam (stok dipulangkan). Tanda sebagai dibayar, eksport CSV |
+| **Invois & Resit** | Tiga dokumen untuk setiap jualan: **Resit Ringkas** (gaya mesin resit 80mm), **Invois A4** (logo, maklumat pelanggan, tarikh akhir bayaran, butiran bank, cop DIBAYAR/BELUM BAYAR) dan **Resit Rasmi A4** (jumlah dalam perkataan, ruang tandatangan; hanya untuk jualan yang telah dibayar). Cetak atau simpan sebagai PDF, dan kongsi ringkasan melalui WhatsApp |
 | **Produk & Stok** | Tambah, edit dan padam produk. SKU, kategori, harga kos dan harga jual, margin, tambah stok (boleh direkod sebagai perbelanjaan), produk tanpa stok (perkhidmatan), eksport CSV |
-| **Pelanggan** | Senarai pelanggan, jumlah belian, baki hutang, sejarah transaksi |
+| **Pelanggan** | Senarai pelanggan (dengan alamat untuk invois), jumlah belian, baki hutang, sejarah transaksi |
 | **Perbelanjaan** | Rekod kos operasi ikut kategori dan bulan |
 | **Laporan** | Hari ini, semalam, minggu ini, bulan ini, bulan lepas, tahun ini atau tarikh pilihan. Dikumpul ikut hari, minggu atau bulan. Ringkasan (jualan, transaksi, purata, unit, kos, untung kasar, perbelanjaan, untung bersih), carta trend, jualan ikut produk, kategori, kaedah bayaran dan pelanggan, perbelanjaan ikut kategori, senarai transaksi. **Eksport CSV, Excel dan Cetak/PDF** |
-| **Tetapan** | Nama kedai, alamat, mata wang, awalan invois, had stok rendah, nota kaki resit, sandaran dan pemulihan data (JSON), padam semua data |
+| **Tetapan** | Logo, nama kedai, no. SSM, alamat, emel, butiran bank, tempoh bayaran, terma invois, mata wang, awalan invois, had stok rendah, nota kaki resit, sandaran dan pemulihan data (JSON), padam semua data |
 
 ## Kiraan
 

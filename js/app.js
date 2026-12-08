@@ -14,7 +14,15 @@
     currency: 'RM',
     prefix: 'INV',
     lowStock: 5,
-    footer: 'Terima kasih atas sokongan anda!'
+    footer: 'Terima kasih atas sokongan anda!',
+    email: '',
+    regNo: '',
+    logo: '',
+    bankName: '',
+    bankAcc: '',
+    bankHolder: '',
+    terms: 14,
+    invoiceNotes: 'Sila buat bayaran sebelum tarikh akhir. Terima kasih atas urusan anda.'
   };
 
   const EXPENSE_CATEGORIES = ['Bahan Mentah', 'Sewa', 'Utiliti', 'Gaji', 'Pengangkutan', 'Pemasaran', 'Peralatan', 'Lain-lain'];
@@ -135,7 +143,8 @@
   }
 
   /* ---------------- Modal ---------------- */
-  function openModal(title, html, onMount) {
+  function openModal(title, html, onMount, wide) {
+    $('#modalBox').classList.toggle('wide', !!wide);
     $('#modalTitle').textContent = title;
     $('#modalBody').innerHTML = html;
     $('#modal').classList.add('open');
@@ -300,6 +309,7 @@
     $('#saleTime').value = nowTime();
     $('#saleDiscount').value = 0;
     $('#saleTax').value = 0;
+    setAutoDue();
     $('#itemsBody').innerHTML = '';
     $('#saleFormTitle').textContent = 'Rekod Jualan Baru';
     refreshCustomerList();
@@ -357,6 +367,14 @@
     $$('input', tr).forEach(i => i.addEventListener('input', calcTotals));
     calcTotals();
   }
+  function dueFrom(date) { return isoDate(addDays(parseDate(date), num(state.settings.terms))); }
+  function setAutoDue() {
+    if (!$('#saleDate').value) return;
+    $('#saleDue').value = dueFrom($('#saleDate').value);
+    $('#saleDue').dataset.auto = '1';
+  }
+  $('#saleDate').addEventListener('change', () => { if ($('#saleDue').dataset.auto === '1' || $('#saleDue').value < $('#saleDate').value) setAutoDue(); });
+  $('#saleDue').addEventListener('input', () => { $('#saleDue').dataset.auto = ''; });
   $('#addItemBtn').addEventListener('click', () => addItemRow());
   $('#resetSaleBtn').addEventListener('click', resetSaleForm);
   ['#saleDiscount', '#saleTax'].forEach(s => $(s).addEventListener('input', calcTotals));
@@ -438,6 +456,8 @@
       tax: totals.tax,
       total: totals.total,
       notes: $('#saleNotes').value.trim(),
+      dueDate: $('#saleDue').value || dueFrom($('#saleDate').value),
+      paidDate: $('#saleStatus').value === 'paid' ? ((existing && existing.paidDate) || $('#saleDate').value) : null,
       createdAt: existing ? existing.createdAt : Date.now(),
       updatedAt: Date.now()
     };
@@ -469,6 +489,8 @@
     $('#saleNotes').value = s.notes || '';
     $('#saleDiscount').value = s.discount || 0;
     $('#saleTax').value = s.taxRate || 0;
+    $('#saleDue').value = s.dueDate || dueFrom(s.date);
+    $('#saleDue').dataset.auto = '';
     $('#itemsBody').innerHTML = '';
     s.items.forEach(it => addItemRow(it));
     $('#saleFormTitle').textContent = 'Kemas Kini Jualan ' + s.invoice;
@@ -486,10 +508,81 @@
     renderPage(currentPage);
   }
 
+  /* ---------------- Dokumen: Resit, Invois, Resit Rasmi ---------------- */
+  const WORD_UNITS = ['', 'satu', 'dua', 'tiga', 'empat', 'lima', 'enam', 'tujuh', 'lapan', 'sembilan'];
+  function intWords(n) {
+    n = Math.floor(n);
+    if (n === 0) return 'kosong';
+    const parts = [];
+    const join = (head, rest) => rest ? head + ' ' + intWords(rest) : head;
+    if (n >= 1e9) return join(intWords(Math.floor(n / 1e9)) + ' bilion', n % 1e9);
+    if (n >= 1e6) return join(intWords(Math.floor(n / 1e6)) + ' juta', n % 1e6);
+    if (n >= 1000) { const t = Math.floor(n / 1000); return join(t === 1 ? 'seribu' : intWords(t) + ' ribu', n % 1000); }
+    if (n >= 100) { const h = Math.floor(n / 100); return join(h === 1 ? 'seratus' : WORD_UNITS[h] + ' ratus', n % 100); }
+    if (n >= 20) { const t = Math.floor(n / 10); return join(WORD_UNITS[t] + ' puluh', n % 10); }
+    if (n >= 12) return WORD_UNITS[n - 10] + ' belas';
+    if (n === 11) return 'sebelas';
+    if (n === 10) return 'sepuluh';
+    parts.push(WORD_UNITS[n]);
+    return parts.join(' ');
+  }
+  function amountWords(amount) {
+    const v = round2(Math.abs(amount));
+    const whole = Math.floor(v), cents = Math.round((v - whole) * 100);
+    const cur = state.settings.currency === 'RM' ? 'Ringgit Malaysia' : state.settings.currency;
+    let w = cur + ' ' + intWords(whole);
+    if (cents) w += ' dan sen ' + intWords(cents);
+    w += ' sahaja';
+    return w.replace(/\b\w/g, c => c.toUpperCase()).replace(' Dan Sen ', ' dan Sen ');
+  }
+
+  function customerOf(s) {
+    const n = (s.customer || '').toLowerCase();
+    return n ? state.customers.find(c => c.name.toLowerCase() === n) : null;
+  }
+  function receiptNo(s) { return 'RES-' + String(s.invoice).split('-').pop(); }
+  function bizBlock() {
+    const st = state.settings;
+    return `<div class="doc-biz">
+      ${st.logo ? `<img src="${esc(st.logo)}" alt="Logo">` : ''}
+      <div>
+        <h2>${esc(st.name)}</h2>
+        ${st.regNo ? `<div class="small">No. Pendaftaran: ${esc(st.regNo)}</div>` : ''}
+        ${st.address ? `<div class="small">${esc(st.address).replace(/\n/g, '<br>')}</div>` : ''}
+        <div class="small">${[st.phone && 'Tel: ' + esc(st.phone), st.email && esc(st.email)].filter(Boolean).join(' · ')}</div>
+      </div>
+    </div>`;
+  }
+  function customerBlock(s) {
+    const c = customerOf(s);
+    if (!s.customer) return '<b>Pelanggan Tunai</b>';
+    return `<b>${esc(s.customer)}</b>
+      ${c && c.address ? `<div>${esc(c.address).replace(/\n/g, '<br>')}</div>` : ''}
+      ${c && c.phone ? `<div>Tel: ${esc(c.phone)}</div>` : ''}
+      ${c && c.email ? `<div>${esc(c.email)}</div>` : ''}`;
+  }
+  function itemsTable(s) {
+    return `<table class="doc-items">
+      <thead><tr><th style="width:36px">No.</th><th>Perkara</th><th class="num" style="width:80px">Kuantiti</th><th class="num" style="width:110px">Harga Seunit</th><th class="num" style="width:120px">Jumlah (${esc(state.settings.currency)})</th></tr></thead>
+      <tbody>${s.items.map((it, i) => `<tr><td>${i + 1}</td><td>${esc(it.name)}</td><td class="num">${Number(it.qty)}</td><td class="num">${fmt(it.price)}</td><td class="num">${fmt(it.qty * it.price)}</td></tr>`).join('')}</tbody>
+    </table>`;
+  }
+  function totalsTable(s) {
+    return `<table class="doc-totals">
+      <tr><td>Subjumlah</td><td>${fmt(s.subtotal)}</td></tr>
+      ${s.discount ? `<tr><td>Diskaun</td><td>-${fmt(s.discount)}</td></tr>` : ''}
+      ${s.tax ? `<tr><td>Cukai / Caj (${s.taxRate}%)</td><td>${fmt(s.tax)}</td></tr>` : ''}
+      <tr class="grand"><td>JUMLAH</td><td>${esc(state.settings.currency)} ${fmt(s.total)}</td></tr>
+    </table>`;
+  }
+
+  // 1) Resit ringkas (gaya mesin resit 80mm)
   function receiptHtml(s) {
     const st = state.settings;
     return `<div class="receipt">
+      ${st.logo ? `<div class="center"><img src="${esc(st.logo)}" alt="" style="max-width:120px;max-height:60px"></div>` : ''}
       <h2>${esc(st.name)}</h2>
+      ${st.regNo ? `<div class="center">(${esc(st.regNo)})</div>` : ''}
       ${st.address ? `<div class="center">${esc(st.address)}</div>` : ''}
       ${st.phone ? `<div class="center">Tel: ${esc(st.phone)}</div>` : ''}
       <hr>
@@ -516,30 +609,155 @@
     </div>`;
   }
 
-  function viewSale(id) {
+  // 2) Invois A4
+  function invoiceHtml(s) {
+    const st = state.settings;
+    const due = s.dueDate || isoDate(addDays(parseDate(s.date), num(st.terms)));
+    const paid = s.status !== 'unpaid';
+    const bank = st.bankName || st.bankAcc;
+    return `<div class="doc">
+      <div class="doc-head">
+        ${bizBlock()}
+        <div class="doc-title"><h1>INVOIS</h1><div class="docno">${esc(s.invoice)}</div><div class="stamp ${paid ? 'paid' : 'unpaid'}">${paid ? 'DIBAYAR' : 'BELUM BAYAR'}</div></div>
+      </div>
+      <div class="doc-meta">
+        <div><h4>Bil Kepada</h4>${customerBlock(s)}</div>
+        <div><table>
+          <tr><td>No. Invois</td><td><b>${esc(s.invoice)}</b></td></tr>
+          <tr><td>Tarikh Invois</td><td>${prettyDate(s.date)}</td></tr>
+          <tr><td>Tarikh Akhir Bayaran</td><td>${paid ? '-' : prettyDate(due)}</td></tr>
+          <tr><td>Kaedah Bayaran</td><td>${esc(s.payment)}</td></tr>
+          ${paid && s.paidDate ? `<tr><td>Tarikh Dibayar</td><td>${prettyDate(s.paidDate)}</td></tr>` : ''}
+        </table></div>
+      </div>
+      ${itemsTable(s)}
+      <div class="doc-sum">
+        <div class="left">
+          ${bank ? `<div class="doc-box"><b>Maklumat Bayaran</b>
+            ${st.bankName ? `Bank: ${esc(st.bankName)}<br>` : ''}
+            ${st.bankAcc ? `No. Akaun: <b style="display:inline;font-size:12px;color:#111">${esc(st.bankAcc)}</b><br>` : ''}
+            ${st.bankHolder ? `Nama Akaun: ${esc(st.bankHolder)}<br>` : ''}
+            Rujukan: ${esc(s.invoice)}</div>` : ''}
+          ${s.notes ? `<div class="doc-box"><b>Nota</b>${esc(s.notes)}</div>` : ''}
+          ${st.invoiceNotes ? `<div class="doc-box"><b>Terma</b>${esc(st.invoiceNotes)}</div>` : ''}
+        </div>
+        ${totalsTable(s)}
+      </div>
+      <div class="small" style="margin-top:8px"><i>${esc(amountWords(s.total))}</i></div>
+      <div class="doc-foot">Invois ini dijana oleh komputer dan tidak memerlukan tandatangan.${st.footer ? '<br>' + esc(st.footer) : ''}</div>
+    </div>`;
+  }
+
+  // 3) Resit Rasmi A4 (hanya bila dibayar)
+  function officialReceiptHtml(s) {
+    const st = state.settings;
+    return `<div class="doc">
+      <div class="doc-head">
+        ${bizBlock()}
+        <div class="doc-title"><h1>RESIT RASMI</h1><div class="docno">${esc(receiptNo(s))}</div></div>
+      </div>
+      <div class="doc-meta">
+        <div><h4>Diterima Daripada</h4>${customerBlock(s)}</div>
+        <div><table>
+          <tr><td>No. Resit</td><td><b>${esc(receiptNo(s))}</b></td></tr>
+          <tr><td>Tarikh Bayaran</td><td>${prettyDate(s.paidDate || s.date)}</td></tr>
+          <tr><td>Rujukan Invois</td><td>${esc(s.invoice)}</td></tr>
+          <tr><td>Kaedah Bayaran</td><td>${esc(s.payment)}</td></tr>
+        </table></div>
+      </div>
+      <div class="amount-box">
+        <div class="amt">${esc(st.currency)} ${fmt(s.total)}</div>
+        <div><div class="small">Jumlah dalam perkataan</div><b>${esc(amountWords(s.total))}</b></div>
+      </div>
+      <div class="rc-line"><span>Untuk bayaran</span><span>${esc(s.items.map(i => `${i.name} × ${i.qty}`).join(', '))}</span></div>
+      <div class="rc-line"><span>Rujukan invois</span><span>${esc(s.invoice)} bertarikh ${prettyDate(s.date)}</span></div>
+      ${s.notes ? `<div class="rc-line"><span>Nota</span><span>${esc(s.notes)}</span></div>` : ''}
+      <div style="margin-top:18px">${itemsTable(s)}</div>
+      <div class="doc-sum"><div class="left"></div>${totalsTable(s)}</div>
+      <div class="doc-sign"><div>Diterima oleh<br><b>${esc(st.name)}</b></div></div>
+      <div class="doc-foot">Terima kasih. Resit ini adalah bukti pembayaran yang sah.${st.footer ? '<br>' + esc(st.footer) : ''}</div>
+    </div>`;
+  }
+
+  const DOC_TYPES = {
+    receipt: { label: '🧾 Resit Ringkas', html: receiptHtml, page: '@page { size: 80mm auto; margin: 4mm; }' },
+    invoice: { label: '📄 Invois (A4)', html: invoiceHtml, page: '@page { size: A4; margin: 12mm; }' },
+    official: { label: '✅ Resit Rasmi (A4)', html: officialReceiptHtml, page: '@page { size: A4; margin: 12mm; }' }
+  };
+
+  function viewSale(id, docType) {
     const s = state.sales.find(x => x.id === id);
     if (!s) return;
-    openModal('Resit ' + s.invoice, `
-      ${receiptHtml(s)}
-      <div class="form-actions" style="justify-content:center;flex-wrap:wrap;margin-top:18px">
-        <button class="btn primary" data-act="print">🖨️ Cetak</button>
-        ${s.status === 'unpaid' ? '<button class="btn ghost" data-act="paid">✔ Tanda Dibayar</button>' : ''}
+    const paid = s.status !== 'unpaid';
+    let type = docType || viewSale.lastType || 'receipt';
+    if (type === 'official' && !paid) type = 'invoice';
+    openModal('Jualan ' + s.invoice, `
+      <div class="doc-tabs">
+        ${Object.entries(DOC_TYPES).map(([k, d]) => `<button type="button" data-doc="${k}" class="${k === type ? 'active' : ''}" ${k === 'official' && !paid ? 'disabled title="Hanya untuk jualan yang telah dibayar"' : ''}>${d.label}</button>`).join('')}
+      </div>
+      <div class="doc-preview" id="docPreview"></div>
+      ${!paid ? '<div class="doc-hint">Resit Rasmi boleh dijana selepas jualan ditanda sebagai dibayar.</div>' : ''}
+      <div class="form-actions" style="justify-content:center;flex-wrap:wrap;margin-top:14px">
+        <button class="btn primary" data-act="print">🖨️ Cetak / Simpan PDF</button>
+        <button class="btn ghost" data-act="wa">💬 WhatsApp</button>
+        ${!paid ? '<button class="btn ghost" data-act="paid">✔ Tanda Dibayar</button>' : ''}
         <button class="btn ghost" data-act="edit">✏️ Edit</button>
         <button class="btn danger" data-act="del">🗑️ Padam</button>
       </div>`, body => {
-      body.querySelector('[data-act=print]').onclick = () => printReceipt(s);
+      const show = t => {
+        type = t; viewSale.lastType = t;
+        $$('[data-doc]', body).forEach(b => b.classList.toggle('active', b.dataset.doc === t));
+        $('#docPreview', body).innerHTML = DOC_TYPES[t].html(s);
+      };
+      show(type);
+      $$('[data-doc]', body).forEach(b => b.onclick = () => show(b.dataset.doc));
+      body.querySelector('[data-act=print]').onclick = () => printDoc(s, type);
+      body.querySelector('[data-act=wa]').onclick = () => shareWhatsApp(s, type);
       body.querySelector('[data-act=edit]').onclick = () => { closeModal(); editSale(s.id); };
       body.querySelector('[data-act=del]').onclick = () => deleteSale(s.id);
-      const paid = body.querySelector('[data-act=paid]');
-      if (paid) paid.onclick = () => { s.status = 'paid'; save(); toast('Ditanda sebagai dibayar'); viewSale(s.id); renderPage(currentPage); };
-    });
+      const paidBtn = body.querySelector('[data-act=paid]');
+      if (paidBtn) paidBtn.onclick = () => {
+        s.status = 'paid'; s.paidDate = isoDate(new Date()); s.updatedAt = Date.now();
+        save(); toast('Ditanda sebagai dibayar ✔'); viewSale(s.id, 'official'); renderPage(currentPage);
+      };
+    }, true);
   }
 
-  function printReceipt(s) {
-    $('#printArea').innerHTML = receiptHtml(s);
+  function printDoc(s, type) {
+    const d = DOC_TYPES[type] || DOC_TYPES.receipt;
+    $('#printArea').innerHTML = `<style>${d.page}</style>` + d.html(s);
+    const oldTitle = document.title;
+    // nama fail PDF ikut nombor dokumen
+    document.title = type === 'official' ? receiptNo(s) : (type === 'invoice' ? 'Invois-' + s.invoice : 'Resit-' + s.invoice);
     document.body.classList.add('print-receipt');
     window.print();
     document.body.classList.remove('print-receipt');
+    document.title = oldTitle;
+  }
+
+  function shareWhatsApp(s, type) {
+    const st = state.settings, cur = st.currency;
+    const c = customerOf(s);
+    const title = type === 'official' ? `*RESIT RASMI ${receiptNo(s)}*` : type === 'invoice' ? `*INVOIS ${s.invoice}*` : `*RESIT ${s.invoice}*`;
+    const lines = [
+      `*${st.name}*`, title, `Tarikh: ${prettyDate(s.date)}`,
+      s.customer ? `Kepada: ${s.customer}` : '', '',
+      ...s.items.map(it => `• ${it.name} × ${it.qty} = ${cur} ${fmt(it.qty * it.price)}`), '',
+      s.discount ? `Diskaun: -${cur} ${fmt(s.discount)}` : '',
+      s.tax ? `Cukai/Caj: ${cur} ${fmt(s.tax)}` : '',
+      `*JUMLAH: ${cur} ${fmt(s.total)}*`,
+      s.status === 'unpaid'
+        ? `Status: BELUM DIBAYAR (sila bayar sebelum ${prettyDate(s.dueDate || s.date)})`
+        : `Status: DIBAYAR (${s.payment})`,
+      s.status === 'unpaid' && st.bankAcc ? `\nBayaran ke: ${st.bankName} ${st.bankAcc}${st.bankHolder ? ' (' + st.bankHolder + ')' : ''}\nRujukan: ${s.invoice}` : '',
+      '', st.footer || ''
+    ].filter((l, i, a) => l !== '' || (a[i - 1] !== '' && i > 0));
+    let phone = (c && c.phone || '').replace(/\D/g, '');
+    if (phone.startsWith('0')) phone = '6' + phone;
+    const url = `https://wa.me/${phone}?text=${encodeURIComponent(lines.join('\n').trim())}`;
+    const a = document.createElement('a');
+    a.href = url; a.target = '_blank'; a.rel = 'noopener';
+    document.body.appendChild(a); a.click(); a.remove();
   }
 
   /* ---------------- Sales List ---------------- */
@@ -576,7 +794,7 @@
         <td>${statusBadge(s.status)}</td>
         <td class="num"><b>${money(s.total)}</b></td>
         <td class="actions">
-          <button class="btn ghost sm" data-view="${s.id}">Lihat</button>
+          <button class="btn ghost sm" data-view="${s.id}">🧾 Resit/Invois</button>
           <button class="btn ghost sm" data-edit="${s.id}">Edit</button>
           <button class="btn ghost sm" data-del="${s.id}">🗑️</button>
         </td>
@@ -782,6 +1000,7 @@
           <label>Telefon<input name="phone" value="${esc(c ? c.phone : '')}"></label>
           <label>Emel<input name="email" type="email" value="${esc(c ? c.email : '')}"></label>
         </div>
+        <label>Alamat (untuk invois)<textarea name="address" rows="2">${esc(c ? c.address : '')}</textarea></label>
         <label>Nota<textarea name="notes" rows="2">${esc(c ? c.notes : '')}</textarea></label>
         <div class="form-actions"><button class="btn primary">Simpan</button></div>
       </form>`, body => {
@@ -791,7 +1010,7 @@
         const name = f.name.value.trim();
         if (!name) return toast('Nama diperlukan', true);
         if (state.customers.some(x => x.name.toLowerCase() === name.toLowerCase() && x.id !== id)) return toast('Nama pelanggan sudah wujud', true);
-        const data = { name, phone: f.phone.value.trim(), email: f.email.value.trim(), notes: f.notes.value.trim() };
+        const data = { name, phone: f.phone.value.trim(), email: f.email.value.trim(), address: f.address.value.trim(), notes: f.notes.value.trim() };
         if (c) {
           // kemas kini nama dalam rekod jualan
           if (c.name !== name) state.sales.forEach(s => { if ((s.customer || '').toLowerCase() === c.name.toLowerCase()) s.customer = name; });
@@ -1112,6 +1331,14 @@
     $('#setPrefix').value = st.prefix;
     $('#setLowStock').value = st.lowStock;
     $('#setFooter').value = st.footer;
+    $('#setEmail').value = st.email;
+    $('#setRegNo').value = st.regNo;
+    $('#setBankName').value = st.bankName;
+    $('#setBankAcc').value = st.bankAcc;
+    $('#setBankHolder').value = st.bankHolder;
+    $('#setTerms').value = st.terms;
+    $('#setInvoiceNotes').value = st.invoiceNotes;
+    renderLogo();
     const size = new Blob([localStorage.getItem(STORAGE_KEY) || '']).size;
     $('#storageInfo').textContent = `${state.sales.length} jualan · ${state.products.length} produk · ${state.customers.length} pelanggan · ${state.expenses.length} perbelanjaan · ${(size / 1024).toFixed(1)} KB digunakan`;
   }
@@ -1124,10 +1351,49 @@
       currency: $('#setCurrency').value.trim() || 'RM',
       prefix: $('#setPrefix').value.trim() || 'INV',
       lowStock: num($('#setLowStock').value),
-      footer: $('#setFooter').value.trim()
+      footer: $('#setFooter').value.trim(),
+      email: $('#setEmail').value.trim(),
+      regNo: $('#setRegNo').value.trim(),
+      bankName: $('#setBankName').value.trim(),
+      bankAcc: $('#setBankAcc').value.trim(),
+      bankHolder: $('#setBankHolder').value.trim(),
+      terms: Math.max(0, num($('#setTerms').value)),
+      invoiceNotes: $('#setInvoiceNotes').value.trim()
     });
     save(); refreshBrand(); toast('Tetapan disimpan ✔');
   });
+
+  function renderLogo() {
+    const box = $('#logoPreview');
+    if (state.settings.logo) {
+      box.innerHTML = '';
+      const img = new Image(); img.src = state.settings.logo; img.alt = 'Logo';
+      box.appendChild(img);
+    } else box.textContent = 'Tiada logo';
+  }
+  $('#setLogo').addEventListener('change', e => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!/^image\//.test(file.type)) return toast('Sila pilih fail gambar', true);
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        // kecilkan logo supaya storan tidak penuh
+        const max = 300, k = Math.min(1, max / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        state.settings.logo = c.toDataURL('image/png');
+        save(); renderLogo(); toast('Logo disimpan ✔');
+      };
+      img.onerror = () => toast('Gambar tidak dapat dibaca', true);
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+  $('#removeLogoBtn').addEventListener('click', () => { state.settings.logo = ''; save(); renderLogo(); toast('Logo dibuang'); });
 
   $('#backupBtn').addEventListener('click', () => {
     download(`sandaran-rekod-jualan-${isoDate(new Date())}.json`, JSON.stringify({ app: 'rekod-jualan', version: 1, exportedAt: new Date().toISOString(), ...state }, null, 2), 'application/json');

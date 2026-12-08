@@ -103,6 +103,7 @@
                 <option value="unpaid">Belum Dibayar</option>
               </select>
             </label>
+            <label>Tarikh Akhir Bayaran<input type="date" id="saleDue"></label>
           </div>
 
           <h4>Item</h4>
@@ -301,14 +302,35 @@
         <div class="card">
           <h3>Maklumat Perniagaan</h3>
           <form id="settingsForm">
+            <div class="logo-row">
+              <div class="logo-box" id="logoPreview">Tiada logo</div>
+              <div class="stack" style="gap:6px">
+                <label class="btn ghost file-btn">🖼️ Muat Naik Logo<input type="file" id="setLogo" accept="image/*" hidden></label>
+                <button type="button" class="btn ghost sm" id="removeLogoBtn">Buang logo</button>
+              </div>
+            </div>
             <label>Nama Perniagaan<input type="text" id="setName"></label>
+            <label>No. Pendaftaran (SSM)<input type="text" id="setRegNo" placeholder="cth: 202301012345 (1234567-A)"></label>
             <label>Alamat<textarea id="setAddr" rows="2"></textarea></label>
-            <label>No. Telefon<input type="text" id="setPhone"></label>
+            <div class="form-row">
+              <label>No. Telefon<input type="text" id="setPhone"></label>
+              <label>Emel<input type="email" id="setEmail"></label>
+            </div>
             <div class="form-row">
               <label>Simbol Mata Wang<input type="text" id="setCurrency" maxlength="5"></label>
               <label>Awalan Invois<input type="text" id="setPrefix" maxlength="8"></label>
               <label>Had Stok Rendah<input type="number" id="setLowStock" min="0"></label>
             </div>
+            <h4>Invois &amp; Resit</h4>
+            <div class="form-row">
+              <label>Nama Bank<input type="text" id="setBankName" placeholder="cth: Maybank"></label>
+              <label>No. Akaun<input type="text" id="setBankAcc"></label>
+            </div>
+            <div class="form-row">
+              <label>Nama Pemegang Akaun<input type="text" id="setBankHolder"></label>
+              <label>Tempoh Bayaran (hari)<input type="number" id="setTerms" min="0"></label>
+            </div>
+            <label>Terma / nota invois<textarea id="setInvoiceNotes" rows="2"></textarea></label>
             <label>Nota kaki resit<input type="text" id="setFooter"></label>
             <div class="form-actions"><button class="btn primary" type="submit">Simpan Tetapan</button></div>
           </form>
@@ -330,7 +352,7 @@
 
   <!-- MODAL -->
   <div class="modal-backdrop" id="modal">
-    <div class="modal">
+    <div class="modal" id="modalBox">
       <div class="modal-head"><h3 id="modalTitle"></h3><button class="icon-btn" id="modalClose" aria-label="Tutup">✕</button></div>
       <div class="modal-body" id="modalBody"></div>
     </div>
