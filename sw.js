@@ -1,6 +1,6 @@
 // Service worker: simpan fail apps supaya boleh dibuka tanpa internet
-const CACHE = 'rekod-jualan-v3';
-const FILES = ['./', './index.html', './css/style.css', './js/app.js', './manifest.json', './icons/icon-192.png', './icons/icon-512.png'];
+const CACHE = 'rekod-jualan-v4';
+const FILES = ['./', './index.html', './css/style.css', './js/app.js', './manifest.json', './icons/icon-192.png', './icons/icon-512.png', './js/vendor/html2canvas.min.js', './js/vendor/jspdf.umd.min.js'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));

@@ -18,7 +18,7 @@ Aplikasi web untuk merekod hasil jualan, mengurus produk/stok, pelanggan dan per
 | **Papan Pemuka** | Jualan hari ini dan bulan ini, untung kasar dan bersih, carta 30 hari, produk terlaris, jualan terkini, amaran stok rendah |
 | **Jualan Baru** | No. invois automatik, banyak item setiap jualan, item manual, diskaun, cukai/caj (%), kaedah bayaran, status dibayar atau hutang, nota. Stok dikemas kini secara automatik |
 | **Senarai Jualan** | Carian, tapis ikut tarikh, kaedah bayaran dan status. Lihat, edit dan padam (stok dipulangkan). Tanda sebagai dibayar, eksport CSV |
-| **Invois & Resit** | Tiga dokumen untuk setiap jualan: **Resit Ringkas** (gaya mesin resit 80mm), **Invois A4** (logo, maklumat pelanggan, tarikh akhir bayaran, butiran bank, cop DIBAYAR/BELUM BAYAR) dan **Resit Rasmi A4** (jumlah dalam perkataan, ruang tandatangan; hanya untuk jualan yang telah dibayar). Cetak atau simpan sebagai PDF, dan kongsi ringkasan melalui WhatsApp |
+| **Invois & Resit** | Tiga dokumen untuk setiap jualan: **Resit Ringkas** (gaya mesin resit 80mm), **Invois A4** (logo, maklumat pelanggan, tarikh akhir bayaran, butiran bank, cop DIBAYAR/BELUM BAYAR) dan **Resit Rasmi A4** (jumlah dalam perkataan, ruang tandatangan; hanya untuk jualan yang telah dibayar). **Kongsi PDF** atau **Kongsi Gambar** terus ke WhatsApp, Telegram, emel dan lain-lain melalui menu kongsi peranti (di komputer, fail dimuat turun). Boleh juga dicetak, atau ringkasan teks dihantar melalui WhatsApp |
 | **Produk & Stok** | Tambah, edit dan padam produk. SKU, kategori, harga kos dan harga jual, margin, tambah stok (boleh direkod sebagai perbelanjaan), produk tanpa stok (perkhidmatan), eksport CSV |
 | **Pelanggan** | Senarai pelanggan (dengan alamat untuk invois), jumlah belian, baki hutang, sejarah transaksi |
 | **Perbelanjaan** | Rekod kos operasi ikut kategori dan bulan |
@@ -43,4 +43,7 @@ Data disimpan dalam `localStorage` pelayar pada peranti yang digunakan. Maknanya
 index.html      Struktur halaman
 css/style.css   Gaya paparan dan cetakan
 js/app.js       Semua logik aplikasi
+js/vendor/      html2canvas & jsPDF (untuk jana PDF/gambar, berfungsi tanpa internet)
+sw.js           Service worker (guna tanpa internet)
+manifest.json   Maklumat untuk pasang di skrin utama
 ```

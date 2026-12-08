@@ -199,6 +199,10 @@ table { width: 100%; border-collapse: collapse; }
 .receipt .r { text-align: right; }
 
 .print-only { display: none; }
+/* Bekas tersembunyi untuk menjana gambar/PDF dokumen */
+.render-host { position: fixed; left: -10000px; top: 0; background: #fff; z-index: -1; }
+.render-host .receipt { max-width: none; padding: 18px 16px; }
+.render-host .doc { min-width: 0; }
 .storage-warn { background: var(--danger-soft); border: 2px solid var(--danger); color: #7f1d1d; border-radius: var(--radius); padding: 14px 16px; margin: 14px 0 4px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
 .storage-warn b:first-child { font-size: 15px; color: var(--danger); }
 
@@ -267,16 +271,16 @@ table { width: 100%; border-collapse: collapse; }
 /* Print */
 @media print {
   body { background: #fff; display: block; font-size: 11px; }
-  .no-print, .sidebar, .topbar, .modal-backdrop, .toast { display: none !important; }
+  .no-print, .sidebar, .topbar, .modal-backdrop, .toast, .storage-warn, .render-host { display: none !important; }
   main { margin: 0; padding: 0; }
   .card { box-shadow: none; border-color: #ccc; padding: 12px; margin-bottom: 12px; }
   .cards .card, .report-head, .card:has(.chart) { break-inside: avoid; }
   tr { break-inside: avoid; }
   thead { display: table-header-group; }
   .page { display: none !important; }
-  body.print-report #page-reports { display: block !important; }
-  body.print-receipt main { display: none; }
-  body.print-receipt .print-only { display: block; }
+  body[data-print=report] #page-reports { display: block !important; }
+  body[data-print=doc] main { display: none; }
+  body[data-print=doc] .print-only { display: block; }
   .doc { min-width: 0; max-width: none; padding: 0; }
   .doc-items th, .doc-totals .grand td { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .grid-2 { display: block; }

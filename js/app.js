@@ -724,18 +724,40 @@
       <div class="doc-preview" id="docPreview"></div>
       ${!paid ? '<div class="doc-hint">Resit Rasmi boleh dijana selepas jualan ditanda sebagai dibayar.</div>' : ''}
       <div class="form-actions" style="justify-content:center;flex-wrap:wrap;margin-top:14px">
-        <button class="btn primary" data-act="print">🖨️ Cetak / Simpan PDF</button>
-        <button class="btn ghost" data-act="wa">💬 WhatsApp</button>
+        <button class="btn primary" data-act="share-pdf">📤 Kongsi PDF</button>
+        <button class="btn primary" data-act="share-png">🖼️ Kongsi Gambar</button>
+        <button class="btn ghost" data-act="print">🖨️ Cetak</button>
+        <button class="btn ghost" data-act="wa">💬 WhatsApp (teks)</button>
         ${!paid ? '<button class="btn ghost" data-act="paid">✔ Tanda Dibayar</button>' : ''}
         <button class="btn ghost" data-act="edit">✏️ Edit</button>
         <button class="btn danger" data-act="del">🗑️ Padam</button>
       </div>`, body => {
+      // Fail disediakan awal supaya butang kongsi terus berfungsi bila diketik
+      const files = {};
+      const prepare = t => files[t] || (files[t] = makeDocFiles(s, t).catch(err => { delete files[t]; throw err; }));
       const show = t => {
         type = t; viewSale.lastType = t;
         $$('[data-doc]', body).forEach(b => b.classList.toggle('active', b.dataset.doc === t));
         $('#docPreview', body).innerHTML = DOC_TYPES[t].html(s);
+        prepare(t).catch(() => {});
       };
       show(type);
+      const shareBtn = fmt => async ev => {
+        const btn = ev.currentTarget, label = btn.textContent;
+        btn.disabled = true; btn.textContent = '⏳ Menyediakan...';
+        try {
+          const f = (await prepare(type))[fmt];
+          const text = `${state.settings.name} - ${docFileName(s, type).replace(/-/g, ' ')}`;
+          const r = await shareFile(f, text);
+          if (r === 'retry') toast('Fail sudah sedia. Ketik butang sekali lagi untuk kongsi.');
+        } catch (err) {
+          toast(err.message || 'Gagal menjana fail', true);
+        } finally {
+          btn.disabled = false; btn.textContent = label;
+        }
+      };
+      body.querySelector('[data-act=share-pdf]').onclick = shareBtn('pdf');
+      body.querySelector('[data-act=share-png]').onclick = shareBtn('png');
       $$('[data-doc]', body).forEach(b => b.onclick = () => show(b.dataset.doc));
       body.querySelector('[data-act=print]').onclick = () => printDoc(s, type);
       body.querySelector('[data-act=wa]').onclick = () => shareWhatsApp(s, type);
@@ -749,16 +771,126 @@
     }, true);
   }
 
+  // Cetak: tanda mod cetak TIDAK dibuang serta-merta, kerana di tablet/telefon window.print()
+  // tidak menunggu dan kandungan akan hilang sebelum sempat dicetak (punca halaman kosong).
+  // data-print hanya memberi kesan semasa cetak (@media print), jadi selamat dibiarkan.
+  function printWith(mode, title) {
+    document.body.dataset.print = mode;
+    const oldTitle = document.title;
+    if (title) document.title = title; // nama fail bila "Simpan sebagai PDF"
+    let restored = false;
+    const restoreTitle = () => { if (!restored) { restored = true; document.title = oldTitle; } };
+    window.addEventListener('afterprint', restoreTitle, { once: true });
+    setTimeout(restoreTitle, 60000);
+    // beri masa pelayar melukis kandungan sebelum cetak
+    requestAnimationFrame(() => setTimeout(() => window.print(), 50));
+  }
+
+  function docFileName(s, type) {
+    return type === 'official' ? 'Resit-Rasmi-' + receiptNo(s) : (type === 'invoice' ? 'Invois-' + s.invoice : 'Resit-' + s.invoice);
+  }
+
   function printDoc(s, type) {
     const d = DOC_TYPES[type] || DOC_TYPES.receipt;
     $('#printArea').innerHTML = `<style>${d.page}</style>` + d.html(s);
-    const oldTitle = document.title;
-    // nama fail PDF ikut nombor dokumen
-    document.title = type === 'official' ? receiptNo(s) : (type === 'invoice' ? 'Invois-' + s.invoice : 'Resit-' + s.invoice);
-    document.body.classList.add('print-receipt');
-    window.print();
-    document.body.classList.remove('print-receipt');
-    document.title = oldTitle;
+    printWith('doc', docFileName(s, type));
+  }
+
+  /* ---------- Jana PDF / Gambar untuk dikongsi ---------- */
+  const VENDOR = { h2c: 'js/vendor/html2canvas.min.js', jspdf: 'js/vendor/jspdf.umd.min.js' };
+  const scriptCache = {};
+  function loadScript(src) {
+    if (!scriptCache[src]) {
+      scriptCache[src] = new Promise((resolve, reject) => {
+        const el = document.createElement('script');
+        el.src = src;
+        el.onload = resolve;
+        el.onerror = () => {
+          delete scriptCache[src];
+          el.parentNode && el.parentNode.removeChild(el);
+          reject(new Error('Gagal memuatkan penjana dokumen. Semak sambungan internet dan cuba lagi.'));
+        };
+        document.head.appendChild(el);
+      });
+    }
+    return scriptCache[src];
+  }
+
+  async function renderDocCanvas(s, type) {
+    await loadScript(VENDOR.h2c);
+    const width = type === 'receipt' ? 380 : 800;
+    const host = document.createElement('div');
+    host.className = 'render-host';
+    host.style.width = width + 'px';
+    host.innerHTML = DOC_TYPES[type].html(s);
+    document.body.appendChild(host);
+    try {
+      await Promise.all($$('img', host).map(img => img.complete ? null : new Promise(r => { img.onload = img.onerror = r; })));
+      return await window.html2canvas(host, { scale: 2, backgroundColor: '#ffffff', logging: false, windowWidth: width });
+    } finally {
+      host.parentNode && host.parentNode.removeChild(host);
+    }
+  }
+
+  async function canvasToPdf(canvas, type) {
+    await loadScript(VENDOR.jspdf);
+    const { jsPDF } = window.jspdf;
+    const jpg = c => c.toDataURL('image/jpeg', 0.92);
+    if (type === 'receipt') {
+      const w = 80, h = canvas.height * w / canvas.width;
+      const pdf = new jsPDF({ unit: 'mm', format: [w, Math.max(h, 81)], orientation: 'portrait' });
+      pdf.addImage(jpg(canvas), 'JPEG', 0, 0, w, h);
+      return pdf.output('blob');
+    }
+    const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+    const m = 10, pw = 210 - 2 * m, ph = 297 - 2 * m;
+    const slice = Math.floor(canvas.width * ph / pw); // tinggi satu halaman dalam piksel kanvas
+    for (let y = 0; y < canvas.height; y += slice) {
+      const c = document.createElement('canvas');
+      c.width = canvas.width; c.height = Math.min(slice, canvas.height - y);
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+      ctx.drawImage(canvas, 0, -y);
+      if (y > 0) pdf.addPage();
+      pdf.addImage(jpg(c), 'JPEG', m, m, pw, c.height * pw / c.width);
+    }
+    return pdf.output('blob');
+  }
+
+  async function makeDocFiles(s, type) {
+    const canvas = await renderDocCanvas(s, type);
+    const name = docFileName(s, type);
+    const png = await new Promise(r => canvas.toBlob(r, 'image/png'));
+    const pdf = await canvasToPdf(canvas, type);
+    return {
+      png: new File([png], name + '.png', { type: 'image/png' }),
+      pdf: new File([pdf], name + '.pdf', { type: 'application/pdf' })
+    };
+  }
+
+  function downloadFile(file) {
+    const url = URL.createObjectURL(file);
+    const a = document.createElement('a');
+    a.href = url; a.download = file.name;
+    document.body.appendChild(a); a.click(); a.parentNode.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  }
+
+  // Kongsi melalui menu kongsi peranti (WhatsApp, Telegram, emel...). Jika tidak disokong, muat turun.
+  async function shareFile(file, text) {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: file.name, text });
+        return 'shared';
+      } catch (e) {
+        if (e.name === 'AbortError') return 'cancelled';
+        if (e.name === 'NotAllowedError') return 'retry';
+        console.warn(e);
+      }
+    }
+    downloadFile(file);
+    toast('Fail dimuat turun: ' + file.name);
+    return 'downloaded';
   }
 
   function shareWhatsApp(s, type) {
@@ -1285,9 +1417,8 @@
 
   $('#reportPrintBtn').addEventListener('click', () => {
     renderReport();
-    document.body.classList.add('print-report');
-    window.print();
-    document.body.classList.remove('print-report');
+    $('#printArea').innerHTML = '';
+    printWith('report', `Laporan-Jualan-${lastReport.from}_${lastReport.to}`);
   });
 
   function reportRows() {
