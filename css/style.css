@@ -217,8 +217,17 @@ table { width: 100%; border-collapse: collapse; }
 .doc-tabs button { flex: 1; min-width: 120px; padding: 10px; border: 1px solid var(--border); background: #fff; border-radius: 8px; cursor: pointer; font: inherit; font-weight: 500; }
 .doc-tabs button.active { background: var(--primary); color: #fff; border-color: var(--primary); }
 .doc-tabs button:disabled { opacity: .45; cursor: not-allowed; }
-.doc-preview { background: #eef1f6; border-radius: 10px; padding: 14px; overflow-x: auto; max-height: 62vh; overflow-y: auto; }
-.doc-preview .receipt { background: #fff; padding: 16px; }
+.doc-preview { background: #eef1f6; border-radius: 10px; padding: 14px; overflow-x: hidden; max-height: 58vh; overflow-y: auto; }
+.doc-preview.expanded { max-height: none; }
+.doc-fit { margin: 0 auto; overflow: hidden; }
+.doc-scale { transform-origin: top left; background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.12); }
+.doc-scale .doc { min-width: 0; }
+.doc-scale .receipt { padding: 16px; }
+.doc-hint { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.doc-actions { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+.doc-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.doc-group > span { width: 100%; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 600; }
+.doc-group .btn { flex: 1 1 150px; padding: 10px 12px; }
 .doc-hint { font-size: 12px; color: var(--muted); text-align: center; margin-top: 8px; }
 
 /* A4 Document (Invois / Resit Rasmi) */

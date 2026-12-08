@@ -721,43 +721,91 @@
       <div class="doc-tabs">
         ${Object.entries(DOC_TYPES).map(([k, d]) => `<button type="button" data-doc="${k}" class="${k === type ? 'active' : ''}" ${k === 'official' && !paid ? 'disabled title="Hanya untuk jualan yang telah dibayar"' : ''}>${d.label}</button>`).join('')}
       </div>
-      <div class="doc-preview" id="docPreview"></div>
-      ${!paid ? '<div class="doc-hint">Resit Rasmi boleh dijana selepas jualan ditanda sebagai dibayar.</div>' : ''}
-      <div class="form-actions" style="justify-content:center;flex-wrap:wrap;margin-top:14px">
-        <button class="btn primary" data-act="share-pdf">📤 Kongsi PDF</button>
-        <button class="btn primary" data-act="share-png">🖼️ Kongsi Gambar</button>
-        <button class="btn ghost" data-act="print">🖨️ Cetak</button>
-        <button class="btn ghost" data-act="wa">💬 WhatsApp (teks)</button>
-        ${!paid ? '<button class="btn ghost" data-act="paid">✔ Tanda Dibayar</button>' : ''}
-        <button class="btn ghost" data-act="edit">✏️ Edit</button>
-        <button class="btn danger" data-act="del">🗑️ Padam</button>
+      <div class="doc-preview" id="docPreview"><div class="doc-fit"><div class="doc-scale"></div></div></div>
+      <div class="doc-hint">
+        <button type="button" class="btn ghost sm" data-act="expand">🔍 Lihat penuh</button>
+        ${!paid ? '<div>Resit Rasmi boleh dijana selepas jualan ditanda sebagai dibayar.</div>' : ''}
+      </div>
+      <div class="doc-actions">
+        <div class="doc-group">
+          <span>Simpan ke peranti</span>
+          <button class="btn primary" data-act="dl-pdf">⬇️ Muat Turun PDF</button>
+          <button class="btn primary" data-act="dl-png">⬇️ Muat Turun Gambar</button>
+        </div>
+        <div class="doc-group">
+          <span>Hantar kepada pelanggan</span>
+          <button class="btn ghost" data-act="share-pdf">📤 Kongsi PDF</button>
+          <button class="btn ghost" data-act="share-png">🖼️ Kongsi Gambar</button>
+          <button class="btn ghost" data-act="wa">💬 WhatsApp (teks)</button>
+        </div>
+        <div class="doc-group">
+          <span>Lain-lain</span>
+          <button class="btn ghost" data-act="print">🖨️ Cetak</button>
+          ${!paid ? '<button class="btn ghost" data-act="paid">✔ Tanda Dibayar</button>' : ''}
+          <button class="btn ghost" data-act="edit">✏️ Edit</button>
+          <button class="btn danger" data-act="del">🗑️ Padam</button>
+        </div>
       </div>`, body => {
-      // Fail disediakan awal supaya butang kongsi terus berfungsi bila diketik
+      const preview = $('#docPreview', body);
+      const fit = $('.doc-fit', preview);
+      const scaleBox = $('.doc-scale', preview);
+
+      // Kecilkan dokumen supaya muat sepenuhnya dalam lebar skrin (telefon/tablet)
+      const fitDoc = () => {
+        const inner = scaleBox.firstElementChild;
+        if (!inner) return;
+        scaleBox.style.transform = 'none';
+        const naturalW = type === 'receipt' ? Math.min(380, inner.scrollWidth) : 800;
+        scaleBox.style.width = naturalW + 'px';
+        const avail = preview.clientWidth - 28; // tolak padding
+        const k = Math.min(1, avail / naturalW);
+        scaleBox.style.transform = `scale(${k})`;
+        fit.style.width = Math.floor(naturalW * k) + 'px';
+        fit.style.height = Math.ceil(scaleBox.offsetHeight * k) + 'px';
+      };
+      const ro = new ResizeObserver(() => fitDoc());
+      ro.observe(preview);
+
+      // Fail disediakan awal supaya butang terus berfungsi bila diketik
       const files = {};
       const prepare = t => files[t] || (files[t] = makeDocFiles(s, t).catch(err => { delete files[t]; throw err; }));
       const show = t => {
         type = t; viewSale.lastType = t;
         $$('[data-doc]', body).forEach(b => b.classList.toggle('active', b.dataset.doc === t));
-        $('#docPreview', body).innerHTML = DOC_TYPES[t].html(s);
-        prepare(t).catch(() => {});
+        scaleBox.innerHTML = DOC_TYPES[t].html(s);
+        fitDoc();
+        $$('img', scaleBox).forEach(img => { if (!img.complete) img.onload = fitDoc; });
+        prepare(t).catch(err => console.warn('Gagal menyediakan fail', err));
       };
       show(type);
-      const shareBtn = fmt => async ev => {
+
+      const withFile = (fmt, action) => async ev => {
         const btn = ev.currentTarget, label = btn.textContent;
         btn.disabled = true; btn.textContent = '⏳ Menyediakan...';
         try {
           const f = (await prepare(type))[fmt];
-          const text = `${state.settings.name} - ${docFileName(s, type).replace(/-/g, ' ')}`;
-          const r = await shareFile(f, text);
-          if (r === 'retry') toast('Fail sudah sedia. Ketik butang sekali lagi untuk kongsi.');
+          await action(f);
         } catch (err) {
-          toast(err.message || 'Gagal menjana fail', true);
+          console.error(err);
+          toast('Gagal: ' + (err && err.message ? err.message : 'tidak dapat menjana fail'), true);
         } finally {
           btn.disabled = false; btn.textContent = label;
         }
       };
-      body.querySelector('[data-act=share-pdf]').onclick = shareBtn('pdf');
-      body.querySelector('[data-act=share-png]').onclick = shareBtn('png');
+      const doDownload = f => { downloadFile(f); toast('⬇️ Dimuat turun: ' + f.name); };
+      const doShare = async f => {
+        const text = `${state.settings.name} - ${docFileName(s, type).replace(/-/g, ' ')}`;
+        const r = await shareFile(f, text);
+        if (r === 'retry') toast('Fail sudah sedia. Ketik butang sekali lagi untuk kongsi.');
+      };
+      body.querySelector('[data-act=dl-pdf]').onclick = withFile('pdf', doDownload);
+      body.querySelector('[data-act=dl-png]').onclick = withFile('png', doDownload);
+      body.querySelector('[data-act=share-pdf]').onclick = withFile('pdf', doShare);
+      body.querySelector('[data-act=share-png]').onclick = withFile('png', doShare);
+      body.querySelector('[data-act=expand]').onclick = ev => {
+        const on = preview.classList.toggle('expanded');
+        ev.currentTarget.textContent = on ? '🔽 Kecilkan' : '🔍 Lihat penuh';
+      };
       $$('[data-doc]', body).forEach(b => b.onclick = () => show(b.dataset.doc));
       body.querySelector('[data-act=print]').onclick = () => printDoc(s, type);
       body.querySelector('[data-act=wa]').onclick = () => shareWhatsApp(s, type);
